@@ -12,7 +12,7 @@ Minecraft Java 原生跑酷地图生成器。使用可复现的随机种子生�
 
 ## 使用
 
-安装 Minecraft Java 26.3、Fabric Loader 和对应 Fabric API，构建 `nativeparkour-0.1.0.jar`（实机验收后会提供 Release）并放入独立实例的 `mods` 目录。开发阶段建议使用新创造模式世界，远离已有建筑，在足够大的空中区域执行。
+安装 Minecraft Java 26.3、Fabric Loader 和对应 Fabric API，从 [Release](https://github.com/xingwangzhe/native-parkour-generator/releases) 下载或自行构建 `nativeparkour-0.1.0.jar` 并放入独立实例的 `mods` 目录。开发阶段建议使用新创造模式世界，远离已有建筑，在足够大的空中区域执行。
 
 ```text
 /execute positioned 0 151 0 run nativeparkour generate 721 60 6 normal
@@ -43,7 +43,7 @@ javac -d build/core src/main/java/io/github/xingwangzhe/nativeparkour/CoursePlan
 java -cp build/core io.github.xingwangzhe.nativeparkour.CoursePlanTest
 ```
 
-本地 Java 测试已通过 1848 组确定性/边界案例与 4 项非法参数拒绝测试。示例种子 721 生成约 360 格长、6 道、10,820 个原版方块。代码测试证明几何约束及确定性，不代表所有真实玩家或第三方虚拟单位一定能够跑完整条路线。实机试验数据请以项目后续发布的记录为准。
+本地 Java 测试已通过 1848 组确定性/边界案例与 4 项非法参数拒绝测试。示例种子 721 生成约 360 格长、6 道、10,820 个原版方块。代码测试证明几何约束及确定性，不代表所有真实玩家或第三方虚拟单位一定能够跑完整条路线。已在 Minecraft Java 26.3 / Fabric 隔离世界实测 `seed=721, sections=60, lanes=6, normal`，服务端完成日志 `NATIVE_PARKOUR_COMPLETE blocks=10820`。群体第三方寻路与多皮肤显示属于独立兼容试验，不属于本生成器的通用保证。
 
 ## 参考与许可证
 
