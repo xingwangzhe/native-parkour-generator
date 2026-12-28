@@ -14,7 +14,7 @@ public class CoursePlanTest {
             check(p.minX()<=p.maxX()&&p.startZ()<=p.endZ()&&p.y()>=-2&&p.y()<=3,"platform bounds");
             sum+=p.volume();
         }
-        check(groups.size()==c.sections()+1 && c.blocks()==sum,"group or block count");
+        check(groups.size()==c.sections()+1 && c.blocks()==sum&&sum<=260000,"group or block count");
         var previous=groups.get(0);
         Platform start=previous.getFirst(),finish=groups.get(c.sections()).getFirst();
         check(start.material()==Material.START&&finish.material()==Material.FINISH,"endpoints");
@@ -31,6 +31,11 @@ public class CoursePlanTest {
                 check(gap>=1&&gap<=c.difficulty().maxGap&&Math.abs(b.y()-a.y())<=1&&(b.y()<=a.y()||gap==1),"jump bounds");
                 check(Math.min(a.maxX(),b.maxX())-Math.max(a.minX(),b.minX())+1>=4,"no aligned runway");
                 check(b.endZ()-b.startZ()+1>=3,"no landing room");
+                if(c.difficulty()==Difficulty.CROWD){
+                    int length=b.endZ()-b.startZ()+1;
+                    check(length>=14&&length<=18&&gap==1&&b.y()==0,"crowd landing or gap");
+                    if(!shared)check(b.maxX()-b.minX()+1==7&&b.minX()+b.maxX()==2*(lane*8-(c.lanes()-1)*4),"crowd lane drift");
+                }
                 if(!shared){
                     check(b.lane()==lane,"lane mismatch");
                     if(lane>0)check(curr.get(lane-1).maxX()<b.minX(),"lane overlap");

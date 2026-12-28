@@ -4,7 +4,7 @@ import java.util.*;
 
 /** Independent seeded course planner. All coordinates are integer vanilla block positions. */
 public final class CoursePlan {
-    public enum Difficulty { EASY(1,0), NORMAL(2,1), ADVANCED(3,1);
+    public enum Difficulty { EASY(1,0), NORMAL(2,1), ADVANCED(3,1), CROWD(1,0);
         final int maxGap, maxRise;
         Difficulty(int gap,int rise){maxGap=gap;maxRise=rise;}
     }
@@ -21,23 +21,26 @@ public final class CoursePlan {
         if(sections<6||sections>160||lanes<1||lanes>12)throw new IllegalArgumentException("sections 6..160; lanes 1..12");
         SplittableRandom random=new SplittableRandom(seed);
         List<Platform> result=new ArrayList<>();
+        boolean crowd=difficulty==Difficulty.CROWD;
         int half=lanes*4+3,z=12,y=0,slide=0,checkpoint=-1;
         result.add(new Platform(0,-1,-half,half,0,-9,z,Material.START));
         Material[] palette={Material.GRASS,Material.SPRUCE,Material.BRICK,Material.CHERRY,Material.PRISMARINE};
         for(int n=1;n<=sections;n++){
             int from=z+2+(n<=6?0:random.nextInt(difficulty.maxGap));
-            int size=3+random.nextInt(3),newY=n<=6?0:Math.max(-2,Math.min(3,y+random.nextInt(-difficulty.maxRise,difficulty.maxRise+1)));
+            int size=crowd?14+random.nextInt(5):3+random.nextInt(3),newY=crowd||n<=6?0:Math.max(-2,Math.min(3,y+random.nextInt(-difficulty.maxRise,difficulty.maxRise+1)));
             // Longer gaps only on level or downhill platforms; this is an intentionally conservative route profile.
             if(newY>y)from=Math.min(from,z+2);
-            slide=Math.max(-2,Math.min(2,slide+random.nextInt(-1,2)));
+            if(!crowd)slide=Math.max(-2,Math.min(2,slide+random.nextInt(-1,2)));
             if(n%6==0||n==sections){
-                size=7;result.add(new Platform(n,-1,-half,half,newY,from,from+size-1,n==sections?Material.FINISH:Material.CHECKPOINT));
+                if(!crowd)size=7;
+                result.add(new Platform(n,-1,-half,half,newY,from,from+size-1,n==sections?Material.FINISH:Material.CHECKPOINT));
                 if(checkpoint<0)checkpoint=(from+from+size-1)/2;
             }else{
                 Material m=palette[random.nextInt(palette.length)];
                 for(int lane=0;lane<lanes;lane++){
                     int cx=(lane*8-(lanes-1)*4)+slide;
-                    result.add(new Platform(n,lane,cx-2,cx+2,newY,from,from+size-1,m));
+                    int laneHalf=crowd?3:2;
+                    result.add(new Platform(n,lane,cx-laneHalf,cx+laneHalf,newY,from,from+size-1,m));
                 }
             }
             z=from+size-1;y=newY;

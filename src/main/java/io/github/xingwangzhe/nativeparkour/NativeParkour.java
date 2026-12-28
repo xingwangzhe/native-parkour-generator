@@ -28,11 +28,20 @@ public final class NativeParkour implements ModInitializer {
     @Override public void onInitialize(){
         CommandRegistrationCallback.EVENT.register((dispatcher,registry,env)->{
             var root=Commands.literal("nativeparkour").requires(s->s.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER));
-            var difficulty=Commands.argument("difficulty",StringArgumentType.word()).executes(c->{try{
+            var difficulty=Commands.argument("difficulty",StringArgumentType.word()).suggests((c,b)->{for(var mode:CoursePlan.Difficulty.values()){var name=mode.name().toLowerCase(Locale.ROOT);if(name.startsWith(b.getRemainingLowerCase()))b.suggest(name);}return b.buildFuture();}).executes(c->{try{
                 var plan=CoursePlan.create(LongArgumentType.getLong(c,"seed"),IntegerArgumentType.getInteger(c,"sections"),IntegerArgumentType.getInteger(c,"lanes"),CoursePlan.Difficulty.valueOf(StringArgumentType.getString(c,"difficulty").toUpperCase(Locale.ROOT)));
                 var src=c.getSource();return start(src,plan,BlockPos.containing(src.getPosition()).below());
             }catch(IllegalArgumentException e){c.getSource().sendFailure(Component.literal(e.getMessage()));return 0;}});
             root.then(Commands.literal("generate").then(Commands.argument("seed",LongArgumentType.longArg()).then(Commands.argument("sections",IntegerArgumentType.integer(6,160)).then(Commands.argument("lanes",IntegerArgumentType.integer(1,12)).then(difficulty)))));
+            var paths=Commands.argument("paths",IntegerArgumentType.integer(1,4)).executes(c->{try{
+                var plan=SpatialCoursePlan.create(LongArgumentType.getLong(c,"seed"),IntegerArgumentType.getInteger(c,"steps"),IntegerArgumentType.getInteger(c,"width"),IntegerArgumentType.getInteger(c,"depth"),IntegerArgumentType.getInteger(c,"height"),IntegerArgumentType.getInteger(c,"paths"));
+                var src=c.getSource();return startSpatial(src,plan,BlockPos.containing(src.getPosition()).below());
+            }catch(IllegalArgumentException e){c.getSource().sendFailure(Component.literal(e.getMessage()));return 0;}});
+            var height=Commands.argument("height",IntegerArgumentType.integer(0,80)).then(paths);
+            var depth=Commands.argument("depth",IntegerArgumentType.integer(7,255)).then(height);
+            var width=Commands.argument("width",IntegerArgumentType.integer(31,255)).then(depth);
+            var steps=Commands.argument("steps",IntegerArgumentType.integer(6,160)).then(width);
+            root.then(Commands.literal("spatial").then(Commands.argument("seed",LongArgumentType.longArg()).then(steps)));
             root.then(Commands.literal("status").executes(c->{var job=JOBS.get(c.getSource().getServer());c.getSource().sendSuccess(()->Component.literal(job==null?"No active build":(job.placing?"Placing ":"Checking ")+job.cursor+"/"+job.blocks.size()),false);return 1;}));
             root.then(Commands.literal("cancel").executes(c->{var j=JOBS.remove(c.getSource().getServer());c.getSource().sendSuccess(()->Component.literal(j==null?"No active build":"Build stopped; already placed blocks were preserved."),false);return 1;}));
             dispatcher.register(root);
@@ -43,19 +52,38 @@ public final class NativeParkour implements ModInitializer {
     public static List<Placement> placements(CoursePlan.Course plan,BlockPos origin){
         ArrayList<Placement> list=new ArrayList<>();
         for(var p:plan.platforms()){
-            BlockState block=switch(p.material()){
-                case START,CHECKPOINT -> Blocks.SMOOTH_QUARTZ.defaultBlockState();case FINISH -> Blocks.EMERALD_BLOCK.defaultBlockState();
-                case GRASS -> Blocks.GRASS_BLOCK.defaultBlockState();case SPRUCE -> Blocks.SPRUCE_PLANKS.defaultBlockState();case BRICK -> Blocks.STONE_BRICKS.defaultBlockState();
-                case CHERRY -> Blocks.CHERRY_PLANKS.defaultBlockState();case PRISMARINE -> Blocks.PRISMARINE_BRICKS.defaultBlockState();};
+            BlockState block=block(p.material());
             for(int x=p.minX();x<=p.maxX();x++)for(int z=p.startZ();z<=p.endZ();z++)list.add(new Placement(origin.offset(x,p.y(),z),block));
         }
         return List.copyOf(list);
     }
+    private static BlockState block(CoursePlan.Material material){
+        return switch(material){
+                case START,CHECKPOINT -> Blocks.SMOOTH_QUARTZ.defaultBlockState();case FINISH -> Blocks.EMERALD_BLOCK.defaultBlockState();
+                case GRASS -> Blocks.GRASS_BLOCK.defaultBlockState();case SPRUCE -> Blocks.SPRUCE_PLANKS.defaultBlockState();case BRICK -> Blocks.STONE_BRICKS.defaultBlockState();
+                case CHERRY -> Blocks.CHERRY_PLANKS.defaultBlockState();case PRISMARINE -> Blocks.PRISMARINE_BRICKS.defaultBlockState();};
+    }
+    public static List<Placement> spatialPlacements(SpatialCoursePlan.Course plan,BlockPos origin){
+        ArrayList<Placement> list=new ArrayList<>();
+        for(var t:plan.tiles()){
+            BlockState state=block(t.material());
+            for(int dx=-SpatialCoursePlan.HALF;dx<=SpatialCoursePlan.HALF;dx++)
+                for(int dz=-SpatialCoursePlan.HALF;dz<=SpatialCoursePlan.HALF;dz++)
+                    list.add(new Placement(origin.offset(t.x()+dx,t.y(),t.z()+dz),state));
+        }
+        return List.copyOf(list);
+    }
+    public static int startSpatial(CommandSourceStack source,SpatialCoursePlan.Course plan,BlockPos origin){
+        return begin(source,spatialPlacements(plan,origin),"spatial course "+plan.actualWidth()+"x"+plan.actualDepth()+" blocks, "+plan.steps()+" spine jumps, "+plan.height()+" rise, "+plan.forks().size()+" forks");
+    }
     public static int start(CommandSourceStack source,CoursePlan.Course plan,BlockPos origin){
+        return begin(source,placements(plan,origin),"course length "+plan.length());
+    }
+    private static int begin(CommandSourceStack source,List<Placement> blocks,String summary){
         var server=source.getServer();if(JOBS.containsKey(server)){source.sendFailure(Component.literal("Another parkour build is active."));return 0;}
-        var blocks=placements(plan,origin);if(blocks.size()>120000){source.sendFailure(Component.literal("Course too large."));return 0;}
+        if(blocks.size()>260000){source.sendFailure(Component.literal("Course too large."));return 0;}
         // Refuse to overwrite existing blocks: preflight every placement before writing any.
-        JOBS.put(server,new Job(source,blocks,0,false));source.sendSuccess(()->Component.literal("Checking "+blocks.size()+" positions; course length "+plan.length()),false);return 1;
+        JOBS.put(server,new Job(source,blocks,0,false));source.sendSuccess(()->Component.literal("Checking "+blocks.size()+" positions; "+summary),false);return 1;
     }
     private static void stop(MinecraftServer server,Job job,String reason,BlockPos pos){
         JOBS.remove(server);

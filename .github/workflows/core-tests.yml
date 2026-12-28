@@ -15,5 +15,6 @@ jobs:
           java-version: '25'
       - run: |
           mkdir -p build/core
-          javac -d build/core src/main/java/io/github/xingwangzhe/nativeparkour/CoursePlan.java src/test/java/io/github/xingwangzhe/nativeparkour/CoursePlanTest.java
+          javac -d build/core src/main/java/io/github/xingwangzhe/nativeparkour/{CoursePlan,SpatialCoursePlan}.java src/test/java/io/github/xingwangzhe/nativeparkour/{CoursePlanTest,SpatialCoursePlanTest}.java
           java -cp build/core io.github.xingwangzhe.nativeparkour.CoursePlanTest
+          java -cp build/core io.github.xingwangzhe.nativeparkour.SpatialCoursePlanTest

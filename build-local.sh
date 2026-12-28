@@ -26,5 +26,7 @@ cp -r src/main/resources/. "$stage/classes/"
 cp LICENSE "$stage/classes/"
 "$JAVAC" --release 25 -cp "$stage/classes" -d "$stage/test" "${tests[@]}"
 "$JAVA_BIN" -cp "$stage/classes:$stage/test" io.github.xingwangzhe.nativeparkour.CoursePlanTest
+"$JAVA_BIN" -cp "$stage/classes:$stage/test" io.github.xingwangzhe.nativeparkour.SpatialCoursePlanTest
 "$JAR" --create --date=2000-01-01T00:00:00Z --file "$stage/mod.jar" -C "$stage/classes" .
-mv "$stage/mod.jar" build/nativeparkour-0.1.0.jar
+version="$(python3 -c 'import json; print(json.load(open("src/main/resources/fabric.mod.json"))["version"])')"
+mv "$stage/mod.jar" "build/nativeparkour-$version.jar"
