@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"nativeparkour","version":"0.1.0","name":"Native Parkour Generator","description":"Seeded real-block multi-lane courses.","authors":["xingwangzhe"],"license":"MIT","environment":"*","entrypoints":{"main":["io.github.xingwangzhe.nativeparkour.NativeParkour"]},"depends":{"minecraft":"26.3","fabricloader":">=0.19.5","fabric-api":"*","java":">=25"}}
